@@ -919,9 +919,9 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
                     </span>
                   </td>
                   <td style={{display: 'flex', gap: '0.4rem', whiteSpace: 'nowrap'}}>
-                    <button className="btn-primary" style={{background: '#f59e0b', padding: '0.3rem 0.6rem', fontSize: '0.75rem'}} onClick={() => setEditingOS(r)}>✏️ Editar</button>
-                    <button className="btn-primary" style={{padding: '0.3rem 0.6rem', fontSize: '0.75rem'}} onClick={() => setSelectedRepair(r)}>👁️ Visualizar</button>
-                    <button className="btn-primary" style={{background: '#22c55e', padding: '0.3rem 0.6rem', fontSize: '0.75rem'}} onClick={(e) => { e.stopPropagation(); enviarWhatsApp(client, r); }} title="Enviar no WhatsApp">Enviar</button>
+                    <button className="btn-primary" style={{background: '#f59e0b', padding: '0.3rem 0.6rem', fontSize: '0.75rem'}} onClick={() => setEditingOS(r)} title="Editar">✏️</button>
+                    <button className="btn-primary" style={{padding: '0.3rem 0.6rem', fontSize: '0.75rem'}} onClick={() => setSelectedRepair(r)} title="Visualizar">👁️</button>
+                    <button className="btn-primary" style={{background: '#22c55e', padding: '0.3rem 0.6rem', fontSize: '0.75rem'}} onClick={(e) => { e.stopPropagation(); enviarWhatsApp(client, r); }} title="Enviar no WhatsApp">💬</button>
                     <button className="btn-primary" style={{background: '#ef4444', padding: '0.3rem 0.6rem', fontSize: '0.75rem'}} onClick={(e) => { e.stopPropagation(); handleDeleteOS(r); }} title="Excluir">🗑️</button>
                   </td>
                 </tr>
@@ -1403,7 +1403,7 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
                       {r.status === 'EM_EXECUCAO' ? '✅' : '💳'}
                     </button>
                   )}
-                  <button className="btn-primary" style={{background: '#22c55e', padding: '0.4rem 0.6rem', fontSize: '1rem'}} onClick={(e) => { e.stopPropagation(); enviarWhatsApp(client, r); }} title="Enviar no WhatsApp">Enviar</button>
+                  <button className="btn-primary" style={{background: '#22c55e', padding: '0.4rem 0.6rem', fontSize: '1rem'}} onClick={(e) => { e.stopPropagation(); enviarWhatsApp(client, r); }} title="Enviar no WhatsApp">💬</button>
                   <button className="btn-primary" style={{background: '#ef4444', padding: '0.4rem 0.6rem', fontSize: '1rem'}} onClick={(e) => { e.stopPropagation(); handleDeleteOS(r); }} title="Excluir">🗑️</button>
                 </td>
               </tr>

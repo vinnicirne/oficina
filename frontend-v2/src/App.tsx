@@ -115,11 +115,22 @@ const Dashboard = ({ businessUnit, users, repairs, clients, onNavigate, onOpenOS
   const [filterDay, setFilterDay] = useState('');
   const [filterMonth, setFilterMonth] = useState('');
   const [filterYear, setFilterYear] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const orcamentos = repairs.filter(r => r.status === 'ORCAMENTO' || r.status === 'AGUARDANDO_APROVACAO');
   const emExecucao = repairs.filter(r => r.status === 'EM_EXECUCAO');
   const getClient = (id) => clients.find(u => u.id === id || u._id === id) || {};
   const getClientName = (id) => { const c = getClient(id); return `${c.firstName || ''} ${c.lastName || ''}`.trim(); };
+
+  const atividadesExibidas = searchQuery 
+    ? repairs.filter(r => 
+        (r.id || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+        (getClientName(r.clientId) || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+        (r.equipmentId || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+        (r.defeitoInformado || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (r.placa || '').toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : repairs.filter(r => ['EM_EXECUCAO', 'ORCAMENTO', 'AGUARDANDO_APROVACAO'].includes(r.status));
 
   const parseDate = (dateStr) => {
     if (!dateStr) return null;
@@ -265,28 +276,34 @@ const Dashboard = ({ businessUnit, users, repairs, clients, onNavigate, onOpenOS
         </div>
       </div>
 
-      <h3 className="section-title">Últimas Atividades ({businessUnit})</h3>
+      <h3 className="section-title">Busca Geral & Últimas Atividades</h3>
+      <input 
+        type="text" placeholder="🔍 Buscar OS, Orçamento, Placa, Cliente ou Veículo..." 
+        value={searchQuery}
+        onChange={e => setSearchQuery(e.target.value)}
+        style={{width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '1rem'}}
+      />
       <div style={{overflowX: 'auto'}}><table className="data-table">
         <thead>
           <tr>
             <th>ID</th>
             <th>Cliente</th>
             <th>Veículo</th>
-            <th>Placa</th>
+            <th>Serviço / Defeito</th>
             <th>Status</th>
           </tr>
         </thead>
         <tbody>
-          {emExecucao.map(r => (
+          {atividadesExibidas.map(r => (
             <tr key={r.id} style={{cursor: 'pointer'}} onClick={() => onOpenOS && onOpenOS(r)}>
               <td style={{fontWeight: 600}}>#{r.id.slice(-6)}</td>
               <td><div style={{fontWeight: 600, color: 'var(--text-primary)'}}>{getClientName(r.clientId)}</div></td>
-              <td><div style={{fontWeight: 500, color: 'var(--text-secondary)'}}>{r.equipmentId || '-'}</div></td>
-              <td><div style={{fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase'}}>{r.defeitoInformado || '-'}</div></td>
-              <td><span className={`badge ${r.status === 'EM_EXECUCAO' ? 'in-progress' : 'pending'}`}>{r.status}</span></td>
+              <td><div style={{fontWeight: 500, color: 'var(--text-secondary)'}}>{r.equipmentId || '-'} {r.placa ? `(${r.placa})` : ''}</div></td>
+              <td><div style={{fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase'}}>{r.defeitoInformado || r.servicoSolicitado || '-'}</div></td>
+              <td><span className={`badge ${r.status === 'EM_EXECUCAO' ? 'in-progress' : (r.status === 'FINALIZADO' || r.status === 'CONCLUIDO' || r.status === 'PAGO') ? 'success' : 'pending'}`}>{r.status}</span></td>
             </tr>
           ))}
-          {emExecucao.length === 0 && <tr><td colSpan={5}>Nenhum registro encontrado.</td></tr>}
+          {atividadesExibidas.length === 0 && <tr><td colSpan={5}>Nenhum registro encontrado.</td></tr>}
         </tbody>
       </table></div>
     </>
@@ -960,7 +977,7 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
         <div style={{overflowX: 'auto'}}><table className="data-table">
           <thead><tr><th>ID</th><th>Cliente</th><th>Veículo</th><th>Placa</th><th>Status</th><th>Ação</th></tr></thead>
           <tbody>
-            {orcamentos.filter(r => (r.defeitoInformado || '').toLowerCase().includes(searchTerm.toLowerCase()) || (getClientName(r.clientId) || '').toLowerCase().includes(searchTerm.toLowerCase()) || (r.equipmentId || '').toLowerCase().includes(searchTerm.toLowerCase())).map(r => {
+            {orcamentos.filter(r => (r.id || '').toLowerCase().includes(searchTerm.toLowerCase()) || (r.defeitoInformado || '').toLowerCase().includes(searchTerm.toLowerCase()) || (getClientName(r.clientId) || '').toLowerCase().includes(searchTerm.toLowerCase()) || (r.equipmentId || '').toLowerCase().includes(searchTerm.toLowerCase())).map(r => {
               const client = getClient(r.clientId);
               return (
                 <tr key={r.id} onDoubleClick={() => setSelectedRepair(r)} style={{cursor: 'pointer'}} title="Dê 2 cliques para visualizar">

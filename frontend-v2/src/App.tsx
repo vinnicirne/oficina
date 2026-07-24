@@ -2,9 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './services/supabase';
 import './index.css';
 
+export const showToast = (message, type = 'info') => {
+  window.dispatchEvent(new CustomEvent('toast', { detail: { message, type } }));
+};
+
 export const enviarWhatsApp = async (cliente, os) => {
   if (!cliente || (!cliente.telefone && !cliente.phone)) {
-    alert('Cliente sem telefone cadastrado.');
+    showToast('Cliente sem telefone cadastrado.', 'error');
     return;
   }
   
@@ -16,7 +20,7 @@ export const enviarWhatsApp = async (cliente, os) => {
   const apikey = import.meta.env.VITE_EVOLUTION_API_KEY;
 
   if (!url || !instance || !apikey) {
-    alert('WhatsApp não configurado. Adicione no .env as variáveis do Evolution API.');
+    showToast('WhatsApp não configurado. Adicione no .env as variáveis do Evolution API.', 'error');
     return;
   }
 
@@ -24,7 +28,7 @@ export const enviarWhatsApp = async (cliente, os) => {
     const resState = await fetch(`${url}/instance/connectionState/${instance}`, { headers: { 'apikey': apikey } });
     const stateData = await resState.json();
     if (stateData?.instance?.state !== 'open') {
-      alert('WhatsApp desconectado. Vá em Configurações e escaneie o QR Code.');
+      showToast('WhatsApp desconectado. Vá em Configurações e escaneie o QR Code.', 'error');
       return;
     }
 
@@ -46,9 +50,9 @@ export const enviarWhatsApp = async (cliente, os) => {
       body: JSON.stringify({ number: phone, text, delay: 3000 })
     });
     
-    alert('Mensagem enviada com sucesso para o WhatsApp do cliente!');
+    showToast('Mensagem enviada com sucesso para o WhatsApp do cliente!', 'success');
   } catch (e) {
-    alert('Erro ao enviar mensagem: ' + e.message);
+    showToast('Erro ao enviar mensagem: ' + e.message, 'error');
   }
 };
 
@@ -2034,6 +2038,17 @@ function App() {
   const [repairsList, setRepairsList] = useState([]);
   const [inventoriesList, setInventoriesList] = useState([]);
 
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    const handleToast = (e) => {
+      setToast(e.detail);
+      setTimeout(() => setToast(null), 4000);
+    };
+    window.addEventListener('toast', handleToast);
+    return () => window.removeEventListener('toast', handleToast);
+  }, []);
+
   useEffect(() => {
     localStorage.setItem('unit', businessUnit);
     if (user) fetchData();
@@ -2124,6 +2139,27 @@ function App() {
         </header>
         {renderContent()}
       </main>
+
+      {toast && (
+        <div style={{
+          position: 'fixed',
+          bottom: '20px',
+          right: '20px',
+          background: toast.type === 'error' ? '#fee2e2' : '#dcfce7',
+          color: toast.type === 'error' ? '#991b1b' : '#166534',
+          padding: '1rem 1.5rem',
+          borderRadius: '8px',
+          boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          zIndex: 9999,
+          animation: 'slideIn 0.3s ease-out'
+        }}>
+          <span style={{fontSize: '1.25rem'}}>{toast.type === 'error' ? '❌' : '✅'}</span>
+          <span style={{fontWeight: 500}}>{toast.message}</span>
+        </div>
+      )}
     </div>
   );
 }

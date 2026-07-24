@@ -1278,6 +1278,7 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
   const [selectedOS, setSelectedOS] = useState(null);
   const [printOS, setPrintOS] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('');
+  const [installments, setInstallments] = useState(1);
   const [loading, setLoading] = useState(false);
   const [mensagem, setMensagem] = useState('');
   
@@ -1308,12 +1309,51 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
     setLoading(true);
     setMensagem('');
     try {
-      await supabase.from('repairs').update({ status: 'CONCLUIDO' }).eq('id', selectedOS.id || selectedOS._id);
+      if (paymentMethod === 'CreditoInterno') {
+        const total = (selectedOS.materiais || []).reduce((acc, m) => acc + (m.total || 0), 0);
+        const client = getClient(selectedOS.clientId);
+        const limiteAtual = client.limiteCredito || 0;
+        
+        if (limiteAtual < total) {
+          throw new Error('Limite de crédito insuficiente para o valor total da OS.');
+        }
+
+        const novoLimite = limiteAtual - total;
+        await supabase.from('clients').update({ limiteCredito: novoLimite }).eq('id', client.id || client._id);
+        
+        const valorParcela = total / installments;
+        const txs = [];
+        for (let i = 1; i <= installments; i++) {
+          const dueDate = new Date();
+          const diaVenc = client.diaVencimento || 10;
+          dueDate.setMonth(dueDate.getMonth() + i);
+          dueDate.setDate(diaVenc);
+          
+          txs.push({
+            id: crypto.randomUUID(),
+            clientId: client.id || client._id,
+            repairId: selectedOS.id || selectedOS._id,
+            type: 'CREDIT_CHARGE',
+            amount: valorParcela,
+            description: `OS #${selectedOS.id.slice(-6)} - Parcela ${i}/${installments}`,
+            status: 'PENDING',
+            dueDate: dueDate.toISOString(),
+            businessUnit: businessUnit
+          });
+        }
+        await supabase.from('transactions').insert(txs);
+      }
+
+      await supabase.from('repairs').update({ 
+        status: 'CONCLUIDO',
+        paymentMethod: paymentMethod === 'CreditoInterno' ? `CreditoInterno - ${installments}x` : paymentMethod
+      }).eq('id', selectedOS.id || selectedOS._id);
+      
       setMensagem('✅ Sucesso! OS Finalizada com sucesso.');
       fetchRepairs();
       setTimeout(() => setSelectedOS(null), 2000);
     } catch (error) {
-      setMensagem(`❌ Erro: ${error.response?.data?.error || 'Não foi possível finalizar a OS.'}`);
+      setMensagem(`❌ Erro: ${error.message || error.response?.data?.error || 'Não foi possível finalizar a OS.'}`);
     } finally {
       setLoading(false);
     }
@@ -1379,6 +1419,16 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
                 <div style={{fontSize: '0.8rem', color: 'var(--text-secondary)'}}>Desconta do limite de crédito da loja. (Limite atual: R$ {client.limiteCredito || 0})</div>
               </div>
             </label>
+            {paymentMethod === 'CreditoInterno' && (
+              <div style={{padding: '1rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', marginLeft: '2rem'}}>
+                <label style={{display: 'block', fontWeight: 600, marginBottom: '0.5rem'}}>Quantidade de Parcelas</label>
+                <select value={installments} onChange={e => setInstallments(Number(e.target.value))} style={{width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid #ccc'}}>
+                  {[...Array(12)].map((_, i) => (
+                    <option key={i+1} value={i+1}>{i+1}x de R$ {(total / (i+1)).toFixed(2)}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {mensagem && (

@@ -1869,10 +1869,12 @@ function Configuracoes({ businessUnit }) {
     if (!window.confirm('Desconectar o WhatsApp?')) return;
     if (!url || !instance || !apikey) return;
     try {
-      await fetch(`${url}/instance/logout/${instance}`, {
-        method: 'DELETE',
-        headers: { 'apikey': apikey }
-      });
+      if (wpStatus === 'open') {
+        await fetch(`${url}/instance/logout/${instance}`, {
+          method: 'DELETE',
+          headers: { 'apikey': apikey }
+        });
+      }
       setWpStatus('disconnected');
       setWpQr('');
       fetchWpStatus();

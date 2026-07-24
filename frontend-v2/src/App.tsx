@@ -196,7 +196,7 @@ const Dashboard = ({ businessUnit, users, repairs, clients, onNavigate, onOpenOS
           </div>
         </div>
 
-        <table className="data-table hide-on-mobile-table">
+        <table className="data-table">
           <thead>
             <tr>
               <th>Nome</th>
@@ -225,31 +225,7 @@ const Dashboard = ({ businessUnit, users, repairs, clients, onNavigate, onOpenOS
             {list.length === 0 && <tr><td colSpan={4}>Nenhum aniversariante encontrado para os filtros.</td></tr>}
           </tbody>
         </table>
-      <div className="mobile-card-list show-on-mobile">
-        {clients.map(client => (
-          <div key={client._id || client.id} className="mobile-card-item" onClick={() => setSelectedClient(client)}>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Nome:</span>
-              <span className="mobile-card-value">{client.nome}</span>
-            </div>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Documento:</span>
-              <span className="mobile-card-value">{client.documento}</span>
-            </div>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Telefone:</span>
-              <span className="mobile-card-value">{client.telefone}</span>
-            </div>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Perfil:</span>
-              <span className="mobile-card-value"><span className={`badge ${client.creditoAprovado ? 'success' : 'pending'}`}>{client.creditoAprovado ? 'Aprovado' : 'Em Análise'}</span></span>
-            </div>
-            <div className="mobile-card-actions" onClick={e => e.stopPropagation()}>
-               <button className="btn-primary" style={{padding: '0.4rem 0.8rem', fontSize: '0.8rem', background: '#3b82f6', width: '100%'}} onClick={() => setEditingClient(client)}>Editar</button>
-            </div>
-          </div>
-        ))}
-      </div>
+
       </div>
     );
   }
@@ -693,7 +669,7 @@ const Clientes = ({ clients, fetchClients }) => {
         <h3 className="section-title" style={{margin: 0}}>Gestão de Clientes e Crédito</h3>
         <button className="btn-primary" onClick={() => { resetForm(); setShowModal(true); }}>+ Novo Cliente</button>
       </div>
-      <table className="data-table hide-on-mobile-table">
+      <table className="data-table">
         <thead>
           <tr>
             <th>Nome</th>
@@ -720,31 +696,7 @@ const Clientes = ({ clients, fetchClients }) => {
           {clients.length === 0 && <tr><td colSpan={5}>Nenhum cliente cadastrado.</td></tr>}
         </tbody>
       </table>
-      <div className="mobile-card-list show-on-mobile">
-        {clients.map(client => (
-          <div key={client._id || client.id} className="mobile-card-item" onClick={() => setSelectedClient(client)}>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Nome:</span>
-              <span className="mobile-card-value">{client.nome}</span>
-            </div>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Documento:</span>
-              <span className="mobile-card-value">{client.documento}</span>
-            </div>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Telefone:</span>
-              <span className="mobile-card-value">{client.telefone}</span>
-            </div>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Perfil:</span>
-              <span className="mobile-card-value"><span className={`badge ${client.creditoAprovado ? 'success' : 'pending'}`}>{client.creditoAprovado ? 'Aprovado' : 'Em Análise'}</span></span>
-            </div>
-            <div className="mobile-card-actions" onClick={e => e.stopPropagation()}>
-               <button className="btn-primary" style={{padding: '0.4rem 0.8rem', fontSize: '0.8rem', background: '#3b82f6', width: '100%'}} onClick={() => setEditingClient(client)}>Editar</button>
-            </div>
-          </div>
-        ))}
-      </div>
+
     </>
   );
 };
@@ -2022,7 +1974,7 @@ function Configuracoes({ businessUnit }) {
             </div>
             
             <div className="table-container">
-              <table className="data-table hide-on-mobile-table">
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>Nome</th>
@@ -2053,37 +2005,7 @@ function Configuracoes({ businessUnit }) {
                   {loading && <tr><td colSpan={5} style={{textAlign:'center'}}>Carregando...</td></tr>}
                 </tbody>
               </table>
-      <div className="mobile-card-list show-on-mobile">
-        {users.map(u => (
-          <div key={u.id} className="mobile-card-item">
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Nome:</span>
-              <span className="mobile-card-value">{u.firstName} {u.lastName}</span>
-            </div>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Email:</span>
-              <span className="mobile-card-value">{u.email}</span>
-            </div>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Departamento:</span>
-              <span className="mobile-card-value">{u.department || 'N/A'}</span>
-            </div>
-            <div className="mobile-card-row">
-              <span className="mobile-card-label">Acesso:</span>
-              <span className="mobile-card-value">{u.roles}</span>
-            </div>
-            <div className="mobile-card-actions">
-               <button className="btn-primary" style={{padding: '0.4rem 0.8rem', fontSize: '0.8rem', background: '#ef4444', width: '100%'}} onClick={async () => {
-                   if(window.confirm('Excluir usuário?')) {
-                      await supabase.from('users').delete().eq('id', u.id);
-                      fetchUsers();
-                   }
-                }}>Excluir</button>
-            </div>
-          </div>
-        ))}
-        {users.length === 0 && !loading && <div style={{textAlign:'center', padding:'1rem'}}>Nenhum usuário encontrado</div>}
-      </div>
+
             </div>
 
             {showUserModal && (

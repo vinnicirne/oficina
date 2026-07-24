@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/evolution/:path*",
+      "destination": "http://209.50.229.10:8080/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

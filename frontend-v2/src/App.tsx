@@ -6,6 +6,12 @@ export const showToast = (message, type = 'info') => {
   window.dispatchEvent(new CustomEvent('toast', { detail: { message, type } }));
 };
 
+export const getEvolutionAPI = () => ({
+  url: import.meta.env.PROD ? '/api/evolution' : import.meta.env.VITE_EVOLUTION_API_URL,
+  instance: import.meta.env.VITE_EVOLUTION_INSTANCE,
+  apikey: import.meta.env.VITE_EVOLUTION_API_KEY
+});
+
 export const enviarWhatsApp = async (cliente, os) => {
   if (!cliente || (!cliente.telefone && !cliente.phone)) {
     showToast('Cliente sem telefone cadastrado.', 'error');
@@ -15,9 +21,7 @@ export const enviarWhatsApp = async (cliente, os) => {
   let phone = (cliente.telefone || cliente.phone).replace(/\D/g, '');
   if (!phone.startsWith('55')) phone = '55' + phone;
 
-  const url = import.meta.env.VITE_EVOLUTION_API_URL;
-  const instance = import.meta.env.VITE_EVOLUTION_INSTANCE;
-  const apikey = import.meta.env.VITE_EVOLUTION_API_KEY;
+  const { url, instance, apikey } = getEvolutionAPI();
 
   if (!url || !instance || !apikey) {
     showToast('WhatsApp não configurado. Adicione no .env as variáveis do Evolution API.', 'error');
@@ -1739,12 +1743,14 @@ function Configuracoes({ businessUnit }) {
   const [wpStatus, setWpStatus] = useState('disconnected');
   const [wpQr, setWpQr] = useState('');
   const [wpLoading, setWpLoading] = useState(false);
+  const { url, instance, apikey } = getEvolutionAPI();
 
   const fetchWpStatus = async () => {
+    if (!url || !instance || !apikey) return;
     setWpLoading(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/instance/connectionState/${import.meta.env.VITE_EVOLUTION_INSTANCE}`, {
-        headers: { 'apikey': import.meta.env.VITE_EVOLUTION_API_KEY }
+      const res = await fetch(`${url}/instance/connectionState/${instance}`, {
+        headers: { 'apikey': apikey }
       });
       const data = await res.json();
       setWpStatus(data?.instance?.state || 'disconnected');
@@ -1758,9 +1764,10 @@ function Configuracoes({ businessUnit }) {
   };
 
   const fetchWpQr = async () => {
+    if (!url || !instance || !apikey) return;
     try {
-      const res = await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/instance/connect/${import.meta.env.VITE_EVOLUTION_INSTANCE}`, {
-        headers: { 'apikey': import.meta.env.VITE_EVOLUTION_API_KEY }
+      const res = await fetch(`${url}/instance/connect/${instance}`, {
+        headers: { 'apikey': apikey }
       });
       const data = await res.json();
       if (data.base64) setWpQr(data.base64);
@@ -1771,10 +1778,11 @@ function Configuracoes({ businessUnit }) {
 
   const handleWpDisconnect = async () => {
     if (!window.confirm('Desconectar o WhatsApp?')) return;
+    if (!url || !instance || !apikey) return;
     try {
-      await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/instance/logout/${import.meta.env.VITE_EVOLUTION_INSTANCE}`, {
+      await fetch(`${url}/instance/logout/${instance}`, {
         method: 'DELETE',
-        headers: { 'apikey': import.meta.env.VITE_EVOLUTION_API_KEY }
+        headers: { 'apikey': apikey }
       });
       setWpStatus('disconnected');
       setWpQr('');

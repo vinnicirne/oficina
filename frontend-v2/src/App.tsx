@@ -37,10 +37,7 @@ export const enviarWhatsApp = async (cliente, os) => {
     }
 
     const tipo = (os.status === 'ORCAMENTO' || os.status === 'AGUARDANDO_APROVACAO') ? 'Orçamento' : 'Ordem de Serviço';
-    const valorTotal = (os.materiais || []).reduce((acc, m) => acc + (m.total || 0), 0) + (os.valorServico || 0) - (os.desconto || 0);
-    const text = `Olá, ${cliente.firstName || cliente.nome}!\n\nSeu ${tipo} *#${(os.id || os._id).slice(-6).toUpperCase()}* foi atualizado.\n\nVeículo: ${os.equipmentId || 'N/A'}\nServiço: ${os.servicoSolicitado || 'N/A'}\n\n*Total:* R$ ${valorTotal.toFixed(2).replace('.', ',')}\n\nA Oficina Betel agradece a preferência!`;
-
-    // Simular digitação
+    const text = `Olá, ${cliente.firstName || cliente.nome}!\n\nSeu ${tipo} *#${(os.id || os._id).slice(-6).toUpperCase()}* foi atualizado.\n\nVeículo: ${os.equipmentId || 'N/A'}\n\n*Total:* R$ ${valorTotal.toFixed(2).replace('.', ',')}\n\nA Oficina Betel agradece a preferência!`;
     await fetch(`${url}/chat/sendPresence/${instance}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'apikey': apikey },
@@ -225,22 +222,21 @@ const Dashboard = ({ businessUnit, users, repairs, clients, onNavigate, onOpenOS
             <th>Serviço</th>
             <th>Status</th>
           </tr>
+            <th>Status</th>
+            <th style={{textAlign: 'right'}}>Ações</th>
+          </tr>
         </thead>
         <tbody>
-          {repairs.map(r => {
-             const client = getClient(r.clientId);
-             return (
-              <tr key={r.id} style={{cursor: 'pointer'}} onClick={() => onOpenOS && onOpenOS(r)} title="Clique para ver detalhes">
-                <td style={{color: 'var(--text-primary)', fontWeight: 600}}>{r.id.slice(-6)}</td>
-                <td><div style={{fontWeight: 600}}>{client.firstName} {client.lastName}</div></td>
-                <td><div style={{fontWeight: 500, color: 'var(--text-secondary)'}}>{r.equipmentId || '-'}</div></td>
-                <td><div style={{fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase'}}>{r.defeitoInformado || '-'}</div></td>
-                <td><div style={{maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}} title={r.servicoSolicitado}>{r.servicoSolicitado}</div></td>
-                <td><span className={`badge ${r.status === 'EM_EXECUCAO' ? 'in-progress' : 'pending'}`}>{r.status}</span></td>
-              </tr>
-             )
-          })}
-          {repairs.length === 0 && <tr><td colSpan={4}>Nenhum registro encontrado.</td></tr>}
+          {emExecucao.map(r => (
+            <tr key={r.id} style={{cursor: 'pointer'}} onClick={() => onOpenOS && onOpenOS(r)}>
+              <td style={{fontWeight: 600}}>#{r.id.slice(-6)}</td>
+              <td><div style={{fontWeight: 600, color: 'var(--text-primary)'}}>{getClientName(r.clientId)}</div></td>
+              <td><div style={{fontWeight: 500, color: 'var(--text-secondary)'}}>{r.equipmentId || '-'}</div></td>
+              <td><div style={{fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase'}}>{r.defeitoInformado || '-'}</div></td>
+              <td><span className={`badge ${r.status === 'EM_EXECUCAO' ? 'in-progress' : 'pending'}`}>{r.status}</span></td>
+            </tr>
+          ))}
+          {emExecucao.length === 0 && <tr><td colSpan={5}>Nenhum registro encontrado.</td></tr>}
         </tbody>
       </table></div>
     </>
@@ -714,7 +710,6 @@ const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose
         clientId: novaOSForm.clientId,
         equipmentId: novaOSForm.equipmentId,
         defeitoInformado: novaOSForm.placa,
-        servicoSolicitado: novaOSForm.servicos.join(', '),
         materiais: materiaisList,
         observacao: novaOSForm.observacao,
         status: novaOSForm.status,
@@ -859,10 +854,12 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
   const [editingOS, setEditingOS] = useState(null);
   const [showNovaOS, setShowNovaOS] = useState(false);
   const [viewingService, setViewingService] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
   const businessUnit = localStorage.getItem('unit') || 'OFICINA';
 
   const orcamentos = repairs.filter(r => r.status === 'ORCAMENTO');
   const getClient = (id) => clients.find(u => u.id === id || u._id === id) || {};
+  const getClientName = (id) => { const c = getClient(id); return `${c.firstName || ''} ${c.lastName || ''}`.trim(); };
 
   const handleApprove = async () => {
     setLoading(true);
@@ -905,18 +902,22 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
           <h3 className="section-title" style={{margin: 0}}>Selecione um Orçamento para Aprovar</h3>
           <button className="btn-primary" onClick={() => setShowNovaOS(true)}>+ Novo Orçamento</button>
         </div>
+        <input 
+          type="text" placeholder="🔍 Pesquisar por cliente, veículo ou placa..." 
+          onChange={e => setSearchTerm(e.target.value)}
+          style={{width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '1rem'}}
+        />
         <div style={{overflowX: 'auto'}}><table className="data-table hide-on-mobile-table">
-          <thead><tr><th>ID</th><th>Cliente</th><th>Veículo</th><th>Placa</th><th>Serviço</th><th>Status</th><th>Ação</th></tr></thead>
+          <thead><tr><th>ID</th><th>Cliente</th><th>Veículo</th><th>Placa</th><th>Status</th><th>Ação</th></tr></thead>
           <tbody>
-            {orcamentos.map(r => {
+            {orcamentos.filter(r => (r.defeitoInformado || '').toLowerCase().includes(searchTerm.toLowerCase()) || (getClientName(r.clientId) || '').toLowerCase().includes(searchTerm.toLowerCase()) || (r.equipmentId || '').toLowerCase().includes(searchTerm.toLowerCase())).map(r => {
               const client = getClient(r.clientId);
               return (
                 <tr key={r.id} onDoubleClick={() => setSelectedRepair(r)} style={{cursor: 'pointer'}} title="Dê 2 cliques para visualizar">
-                  <td style={{fontWeight: 600}}>{r.id.slice(-6)}</td>
-                  <td>{client.firstName} {client.lastName}</td>
+                  <td style={{fontWeight: 600}}>#{r.id.slice(-6)}</td>
+                  <td>{getClientName(r.clientId)}</td>
                   <td style={{fontWeight: 500, color: 'var(--text-secondary)'}}>{r.equipmentId || '-'}</td>
                   <td style={{fontWeight: 700, textTransform: 'uppercase'}}>{r.defeitoInformado || '-'}</td>
-                  <td><div className="truncate-cell" title={r.servicoSolicitado} onClick={(e) => { e.stopPropagation(); setViewingService(r); }}>{r.servicoSolicitado}</div></td>
                   <td>
                     <span style={{padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.8rem', background: '#e0e7ff', color: '#3730a3'}}>
                       Orçamento
@@ -963,7 +964,6 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
           </div>
           <div style={{background: '#f8fafc', padding: '1rem', borderRadius: '8px', marginBottom: '1rem'}}>
             <p><strong>Cliente:</strong> {client.firstName} {client.lastName}</p>
-            <p><strong>Serviço Solicitado:</strong> {selectedRepair.servicoSolicitado}</p>
             <p style={{marginTop: '0.5rem'}}><strong>Valor Total do Orçamento:</strong> R$ {total.toFixed(2)}</p>
           </div>
           
@@ -1037,20 +1037,14 @@ const PrintableOS = ({ os, client, onBack }) => {
             <p style={{margin: '0.2rem 0'}}><strong>Data:</strong> {new Date().toLocaleDateString()}</p>
           </div>
         </div>
-        <div style={{marginBottom: '2rem'}}>
-          <h4>Serviço Solicitado</h4>
-          <div style={{padding: '1rem', border: '1px solid #ccc', borderRadius: '4px', minHeight: '60px', marginBottom: '1rem'}}>
-            {os.servicoSolicitado}
+        {os.observacao && (
+          <div style={{marginBottom: '2rem'}}>
+            <h4>Observação Escrita</h4>
+            <div style={{padding: '1rem', border: '1px solid #ccc', borderRadius: '4px', minHeight: '60px'}}>
+              {os.observacao}
+            </div>
           </div>
-          {os.observacao && (
-            <>
-              <h4>Observação Escrita</h4>
-              <div style={{padding: '1rem', border: '1px solid #ccc', borderRadius: '4px', minHeight: '60px'}}>
-                {os.observacao}
-              </div>
-            </>
-          )}
-        </div>
+        )}
         <h4>Materiais e Mão de Obra</h4>
         <table style={{width: '100%', borderCollapse: 'collapse', marginBottom: '2rem'}}>
           <thead>
@@ -1162,8 +1156,7 @@ const EditorDeOS = ({ repair, fetchRepairs, inventories, onClose }) => {
          <button onClick={onClose} style={{cursor:'pointer', border:'none', background:'none'}}>⬅️ Voltar</button>
       </div>
       <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-        <div>
-          <p style={{marginBottom: '0.8rem'}}><strong>Serviço Solicitado:</strong> {editingOS.servicoSolicitado}</p>
+        <div style={{width: '100%'}}>
           <div style={{display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.8rem'}}>
             <div style={{flex: 1}}>
               <label style={{display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.2rem', color: 'var(--text-secondary)'}}>Veículo (Modelo)</label>
@@ -1394,7 +1387,6 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
           </div>
           <div style={{background: '#f8fafc', padding: '1rem', borderRadius: '8px', marginBottom: '1rem'}}>
             <p><strong>Cliente:</strong> {client.firstName} {client.lastName}</p>
-            <p><strong>Serviço Solicitado:</strong> {selectedOS.servicoSolicitado}</p>
             <p style={{marginTop: '0.5rem', fontSize: '1.2rem'}}><strong>Valor Total:</strong> R$ {total.toFixed(2)}</p>
           </div>
           

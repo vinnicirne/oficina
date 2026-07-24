@@ -266,7 +266,7 @@ const Dashboard = ({ businessUnit, users, repairs, clients, onNavigate, onOpenOS
       </div>
 
       <h3 className="section-title">Últimas Atividades ({businessUnit})</h3>
-      <div style={{overflowX: 'auto'}}><table className="data-table hide-on-mobile-table">
+      <div style={{overflowX: 'auto'}}><table className="data-table">
         <thead>
           <tr>
             <th>ID</th>
@@ -376,7 +376,7 @@ const ClientCreditProfile = ({ client, onClose, onUpdateClient }) => {
       </div>
 
       <h4 style={{marginBottom: '1rem', fontSize: '1.2rem', color: 'var(--text-primary)'}}>Histórico de Faturas e Serviços</h4>
-      <div style={{overflowX: 'auto'}}><table className="data-table hide-on-mobile-table">
+      <div style={{overflowX: 'auto'}}><table className="data-table">
         <thead>
           <tr>
             <th>Vencimento</th>
@@ -957,7 +957,7 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
           onChange={e => setSearchTerm(e.target.value)}
           style={{width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '1rem'}}
         />
-        <div style={{overflowX: 'auto'}}><table className="data-table hide-on-mobile-table">
+        <div style={{overflowX: 'auto'}}><table className="data-table">
           <thead><tr><th>ID</th><th>Cliente</th><th>Veículo</th><th>Placa</th><th>Status</th><th>Ação</th></tr></thead>
           <tbody>
             {orcamentos.filter(r => (r.defeitoInformado || '').toLowerCase().includes(searchTerm.toLowerCase()) || (getClientName(r.clientId) || '').toLowerCase().includes(searchTerm.toLowerCase()) || (r.equipmentId || '').toLowerCase().includes(searchTerm.toLowerCase())).map(r => {
@@ -1275,7 +1275,7 @@ const EditorDeOS = ({ repair, fetchRepairs, inventories, onClose }) => {
       </div>
 
       <h4>Itens Lançados</h4>
-      <div style={{overflowX: 'auto'}}><table className="data-table hide-on-mobile-table">
+      <div style={{overflowX: 'auto'}}><table className="data-table">
         <thead><tr><th>Tipo</th><th>Item</th><th>Qtd</th><th>Unit.</th><th>Total</th><th>Ação</th></tr></thead>
         <tbody>
           {(editingOS.materiais || []).map((m, i) => (
@@ -1503,7 +1503,7 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
         <h3 className="section-title" style={{margin: 0}}>Ordens de Serviço</h3>
         <button className="btn-primary" onClick={() => setShowNovaOS(true)}>+ Novo Registro</button>
       </div>
-      <div style={{overflowX: 'auto'}}><table className="data-table hide-on-mobile-table">
+      <div style={{overflowX: 'auto'}}><table className="data-table">
         <thead>
           <tr>
             <th>OS #</th>
@@ -1846,7 +1846,7 @@ const Estoque = ({ inventories, fetchInventories, businessUnit }) => {
 
       <div className="glass-card">
         <h3 className="section-title">Catálogo de Serviços e Peças</h3>
-        <div style={{overflowX: 'auto'}}><table className="data-table hide-on-mobile-table">
+        <div style={{overflowX: 'auto'}}><table className="data-table">
           <thead>
             <tr>
               <th>Descrição</th>
@@ -2107,7 +2107,7 @@ function Configuracoes({ businessUnit }) {
             <h2>Logs de Auditoria do Sistema</h2>
             <p style={{color: 'var(--text-secondary)', marginBottom: '1.5rem'}}>Rastreio de todas as ações importantes no sistema.</p>
             <div className="table-container" style={{maxHeight: '600px', overflowY: 'auto'}}>
-              <div style={{overflowX: 'auto'}}><table className="data-table hide-on-mobile-table">
+              <div style={{overflowX: 'auto'}}><table className="data-table">
                 <thead style={{position: 'sticky', top: 0, background: '#f8fafc'}}>
                   <tr>
                     <th>Data/Hora</th>

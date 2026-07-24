@@ -1004,7 +1004,9 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
 };
 
 const PrintableOS = ({ os, client, onBack }) => {
-  const total = (os.materiais || []).reduce((acc, m) => acc + (m.total || 0), 0);
+  const totalProduto = (os.materiais || []).filter(m => m.tipo !== 'servico').reduce((acc, m) => acc + (m.total || 0), 0);
+  const totalServico = (os.materiais || []).filter(m => m.tipo === 'servico').reduce((acc, m) => acc + (m.total || 0), 0);
+  const total = totalProduto + totalServico;
   return (
     <div style={{background: '#fff', padding: '2rem', borderRadius: '8px'}}>
       <style>{`
@@ -1053,6 +1055,7 @@ const PrintableOS = ({ os, client, onBack }) => {
         <table style={{width: '100%', borderCollapse: 'collapse', marginBottom: '2rem'}}>
           <thead>
             <tr>
+              <th style={{border: '1px solid #ccc', padding: '0.5rem', textAlign: 'left'}}>Tipo</th>
               <th style={{border: '1px solid #ccc', padding: '0.5rem', textAlign: 'left'}}>Item</th>
               <th style={{border: '1px solid #ccc', padding: '0.5rem', textAlign: 'center'}}>Qtd</th>
               <th style={{border: '1px solid #ccc', padding: '0.5rem', textAlign: 'right'}}>Valor Unit.</th>
@@ -1062,6 +1065,7 @@ const PrintableOS = ({ os, client, onBack }) => {
           <tbody>
             {(os.materiais || []).map((m, i) => (
               <tr key={i}>
+                <td style={{border: '1px solid #ccc', padding: '0.5rem'}}>{m.tipo === 'servico' ? 'Mão de Obra' : 'Produto'}</td>
                 <td style={{border: '1px solid #ccc', padding: '0.5rem'}}>{m.descricao}</td>
                 <td style={{border: '1px solid #ccc', padding: '0.5rem', textAlign: 'center'}}>{m.quantidade}</td>
                 <td style={{border: '1px solid #ccc', padding: '0.5rem', textAlign: 'right'}}>R$ {m.precoUnitario}</td>
@@ -1069,11 +1073,23 @@ const PrintableOS = ({ os, client, onBack }) => {
               </tr>
             ))}
             {(!os.materiais || os.materiais.length === 0) && (
-              <tr><td colSpan="4" style={{border: '1px solid #ccc', padding: '0.5rem', textAlign: 'center'}}>Nenhum material adicionado</td></tr>
+              <tr><td colSpan="5" style={{border: '1px solid #ccc', padding: '0.5rem', textAlign: 'center'}}>Nenhum material adicionado</td></tr>
             )}
           </tbody>
         </table>
-        <h3 style={{textAlign: 'right'}}>Total a Pagar: R$ {total.toFixed(2)}</h3>
+        <div style={{display: 'flex', justifyContent: 'flex-end'}}>
+          <div style={{width: '250px'}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '0.2rem'}}>
+              <span>Total Produtos:</span><span>R$ {totalProduto.toFixed(2)}</span>
+            </div>
+            <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '0.2rem'}}>
+              <span>Mão de Obra:</span><span>R$ {totalServico.toFixed(2)}</span>
+            </div>
+            <div style={{display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #000', paddingTop: '0.5rem', fontWeight: 700, fontSize: '1.2rem'}}>
+              <span>Total a Pagar:</span><span>R$ {total.toFixed(2)}</span>
+            </div>
+          </div>
+        </div>
         
         <div style={{marginTop: '6rem', display: 'flex', justifyContent: 'space-around'}}>
           <div style={{textAlign: 'center', width: '250px'}}>
@@ -1090,7 +1106,7 @@ const PrintableOS = ({ os, client, onBack }) => {
 
 const EditorDeOS = ({ repair, fetchRepairs, inventories, onClose }) => {
   const [editingOS, setEditingOS] = useState(repair);
-  const [novoMaterial, setNovoMaterial] = useState({ descricao: '', quantidade: 1, precoUnitario: '' });
+  const [novoMaterial, setNovoMaterial] = useState({ descricao: '', quantidade: 1, precoUnitario: '', tipo: 'produto' });
   const [mensagem, setMensagem] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -1136,7 +1152,9 @@ const EditorDeOS = ({ repair, fetchRepairs, inventories, onClose }) => {
     }
   };
 
-  const total = (editingOS.materiais || []).reduce((acc, m) => acc + (m.total || 0), 0);
+  const totalProduto = (editingOS.materiais || []).filter(m => m.tipo !== 'servico').reduce((acc, m) => acc + (m.total || 0), 0);
+  const totalServico = (editingOS.materiais || []).filter(m => m.tipo === 'servico').reduce((acc, m) => acc + (m.total || 0), 0);
+  const total = totalProduto + totalServico;
   return (
     <div className="glass-card" style={{maxWidth: '800px', margin: '0 auto'}}>
       <div style={{display:'flex', justifyContent:'space-between'}}>
@@ -1176,20 +1194,27 @@ const EditorDeOS = ({ repair, fetchRepairs, inventories, onClose }) => {
       <div style={{background: '#f8fafc', padding: '1rem', borderRadius: '8px', margin: '1.5rem 0'}}>
         <h4 style={{marginBottom: '1rem'}}>Adicionar Novo Item</h4>
         <div style={{display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end'}}>
-          <div style={{flex: 3}}>
-            <label style={{display:'block', fontSize:'0.8rem', fontWeight:600}}>Item (Catálogo)</label>
-            <select value={novoMaterial.descricao} onChange={e => {
+          <div style={{flex: 2}}>
+            <label style={{display:'block', fontSize:'0.8rem', fontWeight:600}}>Item / Serviço</label>
+            <input list="inventory-list" value={novoMaterial.descricao} onChange={e => {
               const selected = (inventories || []).find(i => i.descricao === e.target.value);
               if (selected) {
-                setNovoMaterial({...novoMaterial, descricao: selected.descricao, precoUnitario: selected.valorVenda});
+                setNovoMaterial({...novoMaterial, descricao: selected.descricao, precoUnitario: selected.valorVenda, tipo: 'produto'});
               } else {
                 setNovoMaterial({...novoMaterial, descricao: e.target.value});
               }
-            }} style={{width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid #ccc'}}>
-              <option value="">Selecione um Serviço ou Peça...</option>
+            }} placeholder="Digite Mão de Obra ou selecione..." style={{width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid #ccc'}} />
+            <datalist id="inventory-list">
               {(inventories || []).map(i => (
                 <option key={i.id || i._id} value={i.descricao}>{i.descricao} - R$ {i.valorVenda?.toFixed(2)}</option>
               ))}
+            </datalist>
+          </div>
+          <div style={{flex: 1}}>
+            <label style={{display:'block', fontSize:'0.8rem', fontWeight:600}}>Tipo</label>
+            <select value={novoMaterial.tipo || 'produto'} onChange={e => setNovoMaterial({...novoMaterial, tipo: e.target.value})} style={{width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid #ccc'}}>
+              <option value="produto">Peça / Produto</option>
+              <option value="servico">Mão de Obra</option>
             </select>
           </div>
           <div style={{flex: 1}}>
@@ -1206,18 +1231,35 @@ const EditorDeOS = ({ repair, fetchRepairs, inventories, onClose }) => {
 
       <h4>Itens Lançados</h4>
       <div style={{overflowX: 'auto'}}><table className="data-table hide-on-mobile-table">
-        <thead><tr><th>Item</th><th>Qtd</th><th>Unit.</th><th>Total</th><th>Ação</th></tr></thead>
+        <thead><tr><th>Tipo</th><th>Item</th><th>Qtd</th><th>Unit.</th><th>Total</th><th>Ação</th></tr></thead>
         <tbody>
           {(editingOS.materiais || []).map((m, i) => (
             <tr key={i}>
+              <td><span style={{padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.8rem', background: m.tipo === 'servico' ? '#e0e7ff' : '#f3f4f6', color: m.tipo === 'servico' ? '#3730a3' : '#374151', fontWeight: 600}}>{m.tipo === 'servico' ? 'Mão de Obra' : 'Produto'}</span></td>
               <td>{m.descricao}</td><td>{m.quantidade}</td><td>R$ {m.precoUnitario}</td><td>R$ {m.total}</td>
-              <td><button onClick={() => handleRemoveMaterial(i)} style={{background:'transparent', border:'none', color:'red', cursor:'pointer'}}>X</button></td>
+              <td><button onClick={() => handleRemoveMaterial(i)} style={{background:'transparent', border:'none', color:'red', cursor:'pointer', fontWeight: 'bold'}}>X</button></td>
             </tr>
           ))}
-          {(!editingOS.materiais || editingOS.materiais.length === 0) && <tr><td colSpan="5">Nenhum item lançado.</td></tr>}
+          {(!editingOS.materiais || editingOS.materiais.length === 0) && <tr><td colSpan="6">Nenhum item lançado.</td></tr>}
         </tbody>
       </table></div>
-      <h3 style={{textAlign: 'right', marginTop: '1rem'}}>Total Geral: R$ {total.toFixed(2)}</h3>
+      
+      <div style={{display: 'flex', justifyContent: 'flex-end', marginTop: '1rem'}}>
+        <div style={{background: '#f8fafc', padding: '1rem', borderRadius: '8px', minWidth: '280px', border: '1px solid #e2e8f0'}}>
+          <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', color: 'var(--text-secondary)'}}>
+            <span>Total Peças/Produtos:</span>
+            <span>R$ {totalProduto.toFixed(2)}</span>
+          </div>
+          <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', color: 'var(--text-secondary)'}}>
+            <span>Total Mão de Obra:</span>
+            <span>R$ {totalServico.toFixed(2)}</span>
+          </div>
+          <div style={{display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #cbd5e1', paddingTop: '0.5rem', marginTop: '0.5rem'}}>
+            <span style={{fontWeight: 700, fontSize: '1.2rem', color: '#0f172a'}}>Total Geral:</span>
+            <span style={{fontWeight: 700, fontSize: '1.2rem', color: '#0f172a'}}>R$ {total.toFixed(2)}</span>
+          </div>
+        </div>
+      </div>
 
       {mensagem && (
         <div style={{padding: '1rem', marginTop: '1rem', borderRadius: '8px', background: mensagem.includes('✅') ? '#ecfdf5' : '#fef2f2', color: mensagem.includes('✅') ? 'var(--accent-success)' : 'var(--accent-main)', fontWeight: 600}}>

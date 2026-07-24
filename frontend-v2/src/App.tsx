@@ -37,6 +37,7 @@ export const enviarWhatsApp = async (cliente, os) => {
     }
 
     const tipo = (os.status === 'ORCAMENTO' || os.status === 'AGUARDANDO_APROVACAO') ? 'Orçamento' : 'Ordem de Serviço';
+    const valorTotal = (os.materiais || []).reduce((acc, m) => acc + (m.total || 0), 0) + (os.valorServico || 0) - (os.desconto || 0);
     const text = `Olá, ${cliente.firstName || cliente.nome}!\n\nSeu ${tipo} *#${(os.id || os._id).slice(-6).toUpperCase()}* foi atualizado.\n\nVeículo: ${os.equipmentId || 'N/A'}\n\n*Total:* R$ ${valorTotal.toFixed(2).replace('.', ',')}\n\nA Oficina Betel agradece a preferência!`;
     await fetch(`${url}/chat/sendPresence/${instance}`, {
       method: 'POST',

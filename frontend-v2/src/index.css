@@ -523,3 +523,20 @@ body {
   .hide-on-mobile { display: none !important; }
   .hide-on-mobile-table { display: none !important; }
 }
+
+.mobile-only-caret { display: none; }
+@media (max-width: 768px) {
+  .expandable-mobile {
+    cursor: pointer;
+  }
+  .expandable-mobile:not(.expanded-row) td:not(:first-child) {
+    display: none !important;
+  }
+  .mobile-only-caret {
+    display: inline-block !important;
+    transition: transform 0.2s;
+  }
+  .expandable-mobile.expanded-row .mobile-only-caret {
+    transform: rotate(180deg);
+  }
+}

@@ -415,6 +415,12 @@ const Clientes = ({ clients, fetchClients }) => {
   const [viewingCredit, setViewingCredit] = useState(null);
   const [loading, setLoading] = useState(false);
   const [mensagem, setMensagem] = useState('');
+  const [expandedRows, setExpandedRows] = useState({});
+  
+  const toggleRow = (id, e) => {
+    if (e && e.target.closest('button')) return;
+    setExpandedRows(prev => ({...prev, [id]: !prev[id]}));
+  };
   
   const [editingClient, setEditingClient] = useState(null);
   const [formData, setFormData] = useState({
@@ -680,19 +686,28 @@ const Clientes = ({ clients, fetchClients }) => {
           </tr>
         </thead>
         <tbody>
-          {clients.map(c => (
-            <tr key={c._id || c.id}>
-              <td><div style={{fontWeight: 600}}>{c.firstName} {c.lastName}</div></td>
-              <td>{c.email}</td>
-              <td>{c.phone || '-'}</td>
-              <td style={{fontWeight: 600, color: 'var(--accent-success)'}}>R$ {c.limiteCredito || 0}</td>
-              <td style={{textAlign: 'right'}}>
-                <button onClick={() => setViewingCredit(c)} style={{background: 'transparent', border: 'none', cursor: 'pointer', marginRight: '10px', fontSize: '1.2rem'}} title="Ver Crédito">💳</button>
-                <button onClick={() => handleEdit(c)} style={{background: 'transparent', border: 'none', cursor: 'pointer', marginRight: '10px', fontSize: '1.2rem'}} title="Editar">✏️</button>
-                <button onClick={() => handleDelete(c)} style={{background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '1.2rem'}} title="Excluir">🗑️</button>
-              </td>
-            </tr>
-          ))}
+          {clients.map(c => {
+            const rowId = c._id || c.id;
+            const isExpanded = expandedRows[rowId];
+            return (
+              <tr key={rowId} className={`expandable-mobile ${isExpanded ? 'expanded-row' : ''}`} onClick={(e) => toggleRow(rowId, e)}>
+                <td>
+                  <div style={{fontWeight: 600, display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <span>{c.firstName} {c.lastName}</span>
+                    <span className="mobile-only-caret" style={{fontSize: '0.8rem', color: '#94a3b8'}}>{isExpanded ? '▲' : '▼'}</span>
+                  </div>
+                </td>
+                <td>{c.email}</td>
+                <td>{c.phone || '-'}</td>
+                <td style={{fontWeight: 600, color: 'var(--accent-success)'}}>R$ {c.limiteCredito || 0}</td>
+                <td style={{textAlign: 'right'}}>
+                  <button onClick={(e) => { e.stopPropagation(); setViewingCredit(c); }} style={{background: 'transparent', border: 'none', cursor: 'pointer', marginRight: '10px', fontSize: '1.2rem'}} title="Ver Crédito">💳</button>
+                  <button onClick={(e) => { e.stopPropagation(); handleEdit(c); }} style={{background: 'transparent', border: 'none', cursor: 'pointer', marginRight: '10px', fontSize: '1.2rem'}} title="Editar">✏️</button>
+                  <button onClick={(e) => { e.stopPropagation(); handleDelete(c); }} style={{background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '1.2rem'}} title="Excluir">🗑️</button>
+                </td>
+              </tr>
+            );
+          })}
           {clients.length === 0 && <tr><td colSpan={5}>Nenhum cliente cadastrado.</td></tr>}
         </tbody>
       </table>

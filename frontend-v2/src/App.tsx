@@ -1331,6 +1331,7 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
   const [viewingService, setViewingService] = useState(null);
 
   const [editingOS, setEditingOS] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     if (initialOpenOS) {
@@ -1503,6 +1504,12 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
         <h3 className="section-title" style={{margin: 0}}>Ordens de Serviço</h3>
         <button className="btn-primary" onClick={() => setShowNovaOS(true)}>+ Novo Registro</button>
       </div>
+      <input 
+        type="text" placeholder="🔍 Buscar OS por número, cliente, placa ou veículo..." 
+        value={searchTerm}
+        onChange={e => setSearchTerm(e.target.value)}
+        style={{width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '1rem'}}
+      />
       <div style={{overflowX: 'auto'}}><table className="data-table">
         <thead>
           <tr>
@@ -1517,7 +1524,7 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
           </tr>
         </thead>
         <tbody>
-          {emExecucao.map(r => {
+          {emExecucao.filter(r => (r.id || '').toLowerCase().includes(searchTerm.toLowerCase()) || (getClient(r.clientId).firstName || '').toLowerCase().includes(searchTerm.toLowerCase()) || (getClient(r.clientId).lastName || '').toLowerCase().includes(searchTerm.toLowerCase()) || (r.equipmentId || '').toLowerCase().includes(searchTerm.toLowerCase()) || (r.defeitoInformado || '').toLowerCase().includes(searchTerm.toLowerCase()) || (r.servicoSolicitado || '').toLowerCase().includes(searchTerm.toLowerCase())).map(r => {
              const client = getClient(r.clientId);
              const total = (r.materiais || []).reduce((acc, m) => acc + (m.total || 0), 0);
              return (

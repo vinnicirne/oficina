@@ -66,6 +66,7 @@ const Dashboard = ({ businessUnit, users, repairs, clients, onNavigate, onOpenOS
   const orcamentos = repairs.filter(r => r.status === 'ORCAMENTO' || r.status === 'AGUARDANDO_APROVACAO');
   const emExecucao = repairs.filter(r => r.status === 'EM_EXECUCAO');
   const getClient = (id) => clients.find(u => u.id === id || u._id === id) || {};
+  const getClientName = (id) => { const c = getClient(id); return `${c.firstName || ''} ${c.lastName || ''}`.trim(); };
 
   const parseDate = (dateStr) => {
     if (!dateStr) return null;
@@ -1513,8 +1514,8 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
 };
 
 const Login = ({ onLogin }) => {
-  const [email, setEmail] = useState('oss@servicos.com');
-  const [password, setPassword] = useState('Oficina@123456');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [nome, setNome] = useState('');
   const [sobrenome, setSobrenome] = useState('');

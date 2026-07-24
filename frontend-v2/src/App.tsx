@@ -1519,6 +1519,7 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
 const Login = ({ onLogin }) => {
   const [email, setEmail] = useState('oss@servicos.com');
   const [password, setPassword] = useState('Oficina@123456');
+  const [showPassword, setShowPassword] = useState(false);
   const [nome, setNome] = useState('');
   const [sobrenome, setSobrenome] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -1687,7 +1688,12 @@ const Login = ({ onLogin }) => {
           {!isForgotPassword && (
             <div style={{marginBottom: '1rem'}}>
               <label style={{display: 'block', marginBottom: '0.3rem', fontWeight: 600}}>Senha</label>
-              <input type="password" value={password} onChange={e => setPassword(e.target.value)} style={{width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid #e2e8f0'}} required />
+              <div style={{position: 'relative'}}>
+                <input type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} style={{width: '100%', padding: '0.7rem', paddingRight: '2.5rem', borderRadius: '8px', border: '1px solid #e2e8f0'}} required />
+                <button type="button" onClick={() => setShowPassword(!showPassword)} style={{position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '1.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+                  {showPassword ? '👁️' : '🙈'}
+                </button>
+              </div>
             </div>
           )}
 

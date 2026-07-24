@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import html2pdf from 'html2pdf.js';
 import { supabase } from './services/supabase';
 import './index.css';
 
@@ -45,14 +47,64 @@ export const enviarWhatsApp = async (cliente, os) => {
       body: JSON.stringify({ number: phone, delay: 2500, presence: "composing" })
     });
 
-    // Enviar mensagem
-    await fetch(`${url}/message/sendText/${instance}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'apikey': apikey },
-      body: JSON.stringify({ number: phone, text, delay: 3000 })
-    });
+    showToast('Gerando e enviando PDF (aguarde)...', 'info');
+    let base64Pdf = null;
+    try {
+      const tempDiv = document.createElement('div');
+      tempDiv.style.position = 'absolute';
+      tempDiv.style.left = '-9999px';
+      tempDiv.style.top = '0';
+      tempDiv.style.width = '800px';
+      tempDiv.style.background = '#fff';
+      document.body.appendChild(tempDiv);
+      
+      const root = createRoot(tempDiv);
+      root.render(<PrintableOS os={os} client={cliente} hideActions={true} onBack={() => {}} />);
+      
+      await new Promise(r => setTimeout(r, 1200)); // wait for render
+      
+      const opt = {
+        margin: 5,
+        filename: `OS-${(os.id || os._id).slice(-6).toUpperCase()}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+      
+      const element = tempDiv.querySelector('.print-area') || tempDiv;
+      const pdfDataUri = await html2pdf().set(opt).from(element).outputPdf('datauristring');
+      base64Pdf = pdfDataUri.split('base64,')[1];
+      
+      root.unmount();
+      document.body.removeChild(tempDiv);
+    } catch (err) {
+      console.error('Erro ao gerar PDF', err);
+    }
+
+    if (base64Pdf) {
+      // Enviar como documento (PDF)
+      await fetch(`${url}/message/sendMedia/${instance}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': apikey },
+        body: JSON.stringify({
+          number: phone,
+          mediatype: 'document',
+          mimetype: 'application/pdf',
+          fileName: `OS-${(os.id || os._id).slice(-6).toUpperCase()}.pdf`,
+          caption: text,
+          media: base64Pdf
+        })
+      });
+    } else {
+      // Enviar apenas texto se PDF falhar
+      await fetch(`${url}/message/sendText/${instance}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': apikey },
+        body: JSON.stringify({ number: phone, text, delay: 3000 })
+      });
+    }
     
-    showToast('Mensagem enviada com sucesso para o WhatsApp do cliente!', 'success');
+    showToast('Ordem de Serviço enviada com sucesso para o WhatsApp!', 'success');
   } catch (e) {
     showToast('Erro ao enviar mensagem: ' + e.message, 'error');
   }
@@ -1001,7 +1053,7 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
   );
 };
 
-const PrintableOS = ({ os, client, onBack }) => {
+const PrintableOS = ({ os, client, onBack, hideActions }) => {
   const totalProduto = (os.materiais || []).filter(m => m.tipo !== 'servico').reduce((acc, m) => acc + (m.total || 0), 0);
   const totalServico = (os.materiais || []).filter(m => m.tipo === 'servico').reduce((acc, m) => acc + (m.total || 0), 0);
   const total = totalProduto + totalServico;
@@ -1016,10 +1068,12 @@ const PrintableOS = ({ os, client, onBack }) => {
           .sidebar, .navbar { display: none !important; }
         }
       `}</style>
-      <div className="no-print" style={{marginBottom: '2rem'}}>
-        <button onClick={onBack} className="btn-primary" style={{marginRight: '1rem', background: '#94a3b8'}}>⬅️ Voltar</button>
-        <button onClick={() => window.print()} className="btn-primary">🖨️ Imprimir OS</button>
-      </div>
+      {!hideActions && (
+        <div className="no-print" style={{marginBottom: '2rem'}}>
+          <button onClick={onBack} className="btn-primary" style={{marginRight: '1rem', background: '#94a3b8'}}>⬅️ Voltar</button>
+          <button onClick={() => window.print()} className="btn-primary">🖨️ Imprimir OS</button>
+        </div>
+      )}
       <div className="print-area">
         <h2 style={{borderBottom: '2px solid #000', paddingBottom: '1rem', marginTop: 0}}>Ordem de Serviço #{os.id.slice(-6).toUpperCase()}</h2>
         <div style={{display: 'flex', justifyContent: 'space-between', margin: '2rem 0'}}>

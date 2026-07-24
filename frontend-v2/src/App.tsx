@@ -704,24 +704,39 @@ const Clientes = ({ clients, fetchClients }) => {
 const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose, onNavigate }) => {
   const [loading, setLoading] = useState(false);
   const [mensagem, setMensagem] = useState('');
-  const [novaOSForm, setNovaOSForm] = useState({ clientId: '', equipmentId: '', placa: '', servicos: [], observacao: '', status: 'ORCAMENTO' });
-  const [searchTerm, setSearchTerm] = useState('');
+  const [novaOSForm, setNovaOSForm] = useState({ clientId: '', equipmentId: '', placa: '', materiais: [], observacao: '', status: 'ORCAMENTO' });
+  const [novoMaterial, setNovoMaterial] = useState({ descricao: '', quantidade: 1, precoUnitario: '', tipo: 'produto' });
+
+  const handleAddMaterial = () => {
+    if (!novoMaterial.descricao || !novoMaterial.precoUnitario) return;
+    const material = {
+      ...novoMaterial,
+      precoUnitario: Number(novoMaterial.precoUnitario),
+      quantidade: Number(novoMaterial.quantidade),
+      total: Number(novoMaterial.precoUnitario) * Number(novoMaterial.quantidade)
+    };
+    setNovaOSForm({
+      ...novaOSForm,
+      materiais: [...(novaOSForm.materiais || []), material]
+    });
+    setNovoMaterial({ descricao: '', quantidade: 1, precoUnitario: '', tipo: 'produto' });
+  };
+
+  const handleRemoveMaterial = (index) => {
+    const newMateriais = [...novaOSForm.materiais];
+    newMateriais.splice(index, 1);
+    setNovaOSForm({ ...novaOSForm, materiais: newMateriais });
+  };
 
   const handleCreateOS = async (e) => {
     e.preventDefault();
-    if (!novaOSForm.clientId || novaOSForm.servicos.length === 0) {
-      setMensagem('Preencha todos os campos e selecione pelo menos um serviço.');
+    if (!novaOSForm.clientId || novaOSForm.materiais.length === 0) {
+      setMensagem('Preencha todos os campos e adicione pelo menos um serviço ou peça.');
       return;
     }
     setLoading(true);
     setMensagem('');
-    const selectedInventories = (inventories || []).filter(i => novaOSForm.servicos.includes(i.descricao));
-    const materiaisList = selectedInventories.map(i => ({
-      descricao: i.descricao,
-      quantidade: 1,
-      precoUnitario: Number(i.valorVenda) || 0,
-      total: Number(i.valorVenda) || 0
-    }));
+    const materiaisList = novaOSForm.materiais;
 
     try {
       const { error } = await supabase.from('repairs').insert([{
@@ -787,66 +802,62 @@ const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose
           </div>
           <div style={{marginBottom: '1rem'}}>
             <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Serviços Solicitados (Pesquise e Adicione)</label>
-            
-            {/* Input de Busca */}
-            <div style={{position: 'relative'}}>
-              <input 
-                type="text" 
-                placeholder="🔍 Digite para buscar um serviço ou peça..." 
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                style={{width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid #e2e8f0'}}
-              />
-              {/* Dropdown de Sugestões */}
-              {searchTerm && (
-                <div style={{
-                  position: 'absolute', top: '100%', left: 0, right: 0, background: '#fff', 
-                  border: '1px solid #e2e8f0', borderRadius: '8px', marginTop: '4px', 
-                  maxHeight: '200px', overflowY: 'auto', zIndex: 10, boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
-                }}>
-                  {(inventories || [])
-                    .filter(i => i.descricao.toLowerCase().includes(searchTerm.toLowerCase()) && !novaOSForm.servicos.includes(i.descricao))
-                    .map(i => (
-                      <div 
-                        key={i.id || i._id} 
-                        style={{padding: '0.8rem', cursor: 'pointer', borderBottom: '1px solid #f1f5f9'}}
-                        onClick={() => {
-                          setNovaOSForm({...novaOSForm, servicos: [...novaOSForm.servicos, i.descricao]});
-                          setSearchTerm('');
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                      >
-                        {i.descricao}
-                      </div>
-                  ))}
-                  {(inventories || []).filter(i => i.descricao.toLowerCase().includes(searchTerm.toLowerCase()) && !novaOSForm.servicos.includes(i.descricao)).length === 0 && (
-                    <div style={{padding: '0.8rem', color: 'var(--text-secondary)'}}>Nenhum serviço não selecionado encontrado.</div>
-                  )}
+            {/* Adicionar Material/Serviço (Mesmo do EditorDeOS) */}
+            <div style={{background: '#f8fafc', padding: '1rem', borderRadius: '8px', marginBottom: '1rem', border: '1px solid #e2e8f0'}}>
+              <h4 style={{marginBottom: '1rem', fontSize: '0.9rem'}}>Adicionar Novo Item</h4>
+              <div style={{display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end'}}>
+                <div style={{flex: 2, minWidth: '200px'}}>
+                  <label style={{display:'block', fontSize:'0.75rem', fontWeight:600, marginBottom: '0.2rem'}}>Item / Serviço</label>
+                  <input list="inventory-list-nova" value={novoMaterial.descricao} onChange={e => {
+                    const selected = (inventories || []).find(i => i.descricao === e.target.value);
+                    if (selected) {
+                      setNovoMaterial({...novoMaterial, descricao: selected.descricao, precoUnitario: selected.valorVenda, tipo: 'produto'});
+                    } else {
+                      setNovoMaterial({...novoMaterial, descricao: e.target.value});
+                    }
+                  }} placeholder="Digite ou selecione..." style={{width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid #ccc', fontSize: '0.85rem'}} />
+                  <datalist id="inventory-list-nova">
+                    {(inventories || []).map(i => (
+                      <option key={i.id || i._id} value={i.descricao}>{i.descricao} - R$ {i.valorVenda?.toFixed(2)}</option>
+                    ))}
+                  </datalist>
                 </div>
-              )}
+                <div style={{flex: 1, minWidth: '100px'}}>
+                  <label style={{display:'block', fontSize:'0.75rem', fontWeight:600, marginBottom: '0.2rem'}}>Tipo</label>
+                  <select value={novoMaterial.tipo || 'produto'} onChange={e => setNovoMaterial({...novoMaterial, tipo: e.target.value})} style={{width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid #ccc', fontSize: '0.85rem'}}>
+                    <option value="produto">Peça</option>
+                    <option value="servico">Serviço</option>
+                  </select>
+                </div>
+                <div style={{flex: 1, minWidth: '60px'}}>
+                  <label style={{display:'block', fontSize:'0.75rem', fontWeight:600, marginBottom: '0.2rem'}}>Qtd</label>
+                  <input type="number" value={novoMaterial.quantidade} onChange={e => setNovoMaterial({...novoMaterial, quantidade: e.target.value})} style={{width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid #ccc', fontSize: '0.85rem'}} />
+                </div>
+                <div style={{flex: 1, minWidth: '80px'}}>
+                  <label style={{display:'block', fontSize:'0.75rem', fontWeight:600, marginBottom: '0.2rem'}}>Valor (R$)</label>
+                  <input type="number" value={novoMaterial.precoUnitario} onChange={e => setNovoMaterial({...novoMaterial, precoUnitario: e.target.value})} style={{width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid #ccc', fontSize: '0.85rem'}} />
+                </div>
+                <button type="button" onClick={handleAddMaterial} className="btn-primary" style={{padding: '0.6rem 1rem', fontSize: '0.85rem'}}>+ Add</button>
+              </div>
             </div>
 
-            {/* Pills Selecionados */}
-            <div style={{display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.8rem'}}>
-              {novaOSForm.servicos.map(s => (
-                <div key={s} style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '0.5rem', 
-                  padding: '0.4rem 0.8rem', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 600,
-                  background: 'var(--accent-main)', color: '#fff'
-                }}>
-                  {s}
-                  <button 
-                    type="button" 
-                    onClick={() => setNovaOSForm({...novaOSForm, servicos: novaOSForm.servicos.filter(item => item !== s)})}
-                    style={{background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '1rem', padding: 0, display: 'flex', alignItems: 'center'}}
-                    title="Remover"
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              {novaOSForm.servicos.length === 0 && <div style={{color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.5rem'}}>Nenhum serviço selecionado.</div>}
+            <div style={{marginBottom: '1rem'}}>
+              <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Itens Lançados</label>
+              <div style={{overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px'}}>
+                <table className="data-table" style={{margin: 0}}>
+                  <thead><tr><th>Tipo</th><th>Item</th><th>Qtd</th><th>Unit.</th><th>Total</th><th>Ação</th></tr></thead>
+                  <tbody>
+                    {(novaOSForm.materiais || []).map((m, i) => (
+                      <tr key={i}>
+                        <td><span style={{padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.75rem', background: m.tipo === 'servico' ? '#e0e7ff' : '#f3f4f6', color: m.tipo === 'servico' ? '#3730a3' : '#374151', fontWeight: 600}}>{m.tipo === 'servico' ? 'Serviço' : 'Peça'}</span></td>
+                        <td style={{fontSize: '0.85rem'}}>{m.descricao}</td><td style={{fontSize: '0.85rem'}}>{m.quantidade}</td><td style={{fontSize: '0.85rem'}}>R$ {m.precoUnitario}</td><td style={{fontSize: '0.85rem'}}>R$ {m.total}</td>
+                        <td><button type="button" onClick={() => handleRemoveMaterial(i)} style={{background:'transparent', border:'none', color:'red', cursor:'pointer', fontWeight: 'bold'}}>X</button></td>
+                      </tr>
+                    ))}
+                    {(!novaOSForm.materiais || novaOSForm.materiais.length === 0) && <tr><td colSpan="6" style={{textAlign: 'center', fontSize: '0.85rem'}}>Nenhum item lançado.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
           <div style={{marginBottom: '1rem'}}>

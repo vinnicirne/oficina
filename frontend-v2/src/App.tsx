@@ -480,13 +480,13 @@ const Clientes = ({ clients, fetchClients }) => {
         const { error } = await supabase.from('clients').update(payload).eq('id', editingClient.id || editingClient._id);
         if (error) throw error;
         setMensagem('✅ Cliente atualizado com sucesso!');
-        await supabase.from('logs').insert([{ id: crypto.randomUUID(), userId: localStorage.getItem('userId'), action: 'UPDATE', resource: 'Cliente', details: `Cliente ${payload.firstName} editado`, businessUnit: payload.businessUnit }]);
+        await supabase.from('logs').insert([{ id: crypto.randomUUID(), userId: localStorage.getItem('userId'), userName: localStorage.getItem('userName'), action: 'UPDATE', resource: 'Cliente', details: `Cliente ${payload.firstName} editado`, businessUnit: payload.businessUnit }]);
       } else {
         payload.id = crypto.randomUUID();
         const { error } = await supabase.from('clients').insert([payload]);
         if (error) throw error;
         setMensagem('✅ Cliente cadastrado com sucesso!');
-        await supabase.from('logs').insert([{ id: crypto.randomUUID(), userId: localStorage.getItem('userId'), action: 'CREATE', resource: 'Cliente', details: `Cliente ${payload.firstName} cadastrado`, businessUnit: payload.businessUnit }]);
+        await supabase.from('logs').insert([{ id: crypto.randomUUID(), userId: localStorage.getItem('userId'), userName: localStorage.getItem('userName'), action: 'CREATE', resource: 'Cliente', details: `Cliente ${payload.firstName} cadastrado`, businessUnit: payload.businessUnit }]);
       }
       
       fetchClients();
@@ -1504,12 +1504,14 @@ const Login = ({ onLogin }) => {
         
         localStorage.setItem('token', data.session.access_token);
         localStorage.setItem('userId', data.user.id);
+        localStorage.setItem('userName', `${userObj.firstName} ${userObj.lastName}`);
         
         // Registrar Log de Acesso
         try {
           await supabase.from('logs').insert([{
             id: crypto.randomUUID(),
             userId: userObj.id,
+            userName: `${userObj.firstName} ${userObj.lastName}`,
             action: 'LOGIN',
             resource: 'Sistema',
             details: `Acesso ao sistema via email e senha. (Usuário: ${userObj.firstName})`,
@@ -1804,7 +1806,7 @@ function Configuracoes({ businessUnit }) {
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      const res = await supabase.from('logs').select('*').order('createdAt', { ascending: false }).limit(100);
+      const res = await supabase.from('logs').select('*, users("firstName", "lastName")').order('createdAt', { ascending: false }).limit(100);
       setLogs(res.data || []);
     } catch (e) {
       console.error(e);
@@ -1976,7 +1978,7 @@ function Configuracoes({ businessUnit }) {
                     <tr key={log.id}>
                       <td>{new Date(log.createdAt).toLocaleString()}</td>
                       <td style={{fontWeight: 500}}>
-                        {log.userName || (log.details?.includes('Usuário: ') ? log.details.split('Usuário: ')[1].replace(')', '') : 'Desconhecido')}
+                        {log.users ? `${log.users.firstName} ${log.users.lastName}` : (log.userName || (log.details?.includes('Usuário: ') ? log.details.split('Usuário: ')[1].replace(')', '') : 'Desconhecido'))}
                       </td>
                       <td>
                          <span className="status-badge" style={{background: log.action === 'DELETE' ? '#fee2e2' : log.action === 'CREATE' ? '#dcfce7' : '#e0e7ff', color: log.action === 'DELETE' ? '#991b1b' : log.action === 'CREATE' ? '#166534' : '#3730a3'}}>{log.action}</span>

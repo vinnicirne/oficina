@@ -219,11 +219,7 @@ const Dashboard = ({ businessUnit, users, repairs, clients, onNavigate, onOpenOS
             <th>Cliente</th>
             <th>Veículo</th>
             <th>Placa</th>
-            <th>Serviço</th>
             <th>Status</th>
-          </tr>
-            <th>Status</th>
-            <th style={{textAlign: 'right'}}>Ações</th>
           </tr>
         </thead>
         <tbody>

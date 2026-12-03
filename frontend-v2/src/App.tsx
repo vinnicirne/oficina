@@ -716,10 +716,46 @@ const Clientes = ({ clients, fetchClients }) => {
   );
 };
 
+const orderContactFields = [
+  { key: 'companyName', label: 'Nome da empresa' },
+  { key: 'companyPhone', label: 'Telefone / WhatsApp da empresa', inputMode: 'tel' },
+  { key: 'companyEmail', label: 'E-mail da empresa', inputMode: 'email' },
+  { key: 'clientName', label: 'Nome do cliente' },
+  { key: 'clientPhone', label: 'Telefone / WhatsApp do cliente', inputMode: 'tel' },
+  { key: 'clientEmail', label: 'E-mail do cliente', inputMode: 'email' },
+];
+
+function normalizeOrderContacts(values) {
+  const entries = orderContactFields
+    .map(({ key }) => [key, values?.[key]?.trim()])
+    .filter(([, value]) => value);
+  return entries.length ? Object.fromEntries(entries) : null;
+}
+
+const OrderContactFields = ({ value, onChange }) => (
+  <details style={{margin: '1rem 0'}}>
+    <summary style={{cursor: 'pointer', fontWeight: 600}}>Nome e contatos na OS (opcional)</summary>
+    <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '0.75rem', marginTop: '0.75rem'}}>
+      {orderContactFields.map(({ key, label, inputMode }) => (
+        <label key={key} style={{display: 'grid', gap: '0.25rem', fontSize: '0.85rem'}}>
+          {label}
+          <input
+            type="text"
+            inputMode={inputMode}
+            value={value?.[key] || ''}
+            onChange={e => onChange({ ...value, [key]: e.target.value })}
+            style={{width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #ccc'}}
+          />
+        </label>
+      ))}
+    </div>
+  </details>
+);
+
 const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose, onNavigate }) => {
   const [loading, setLoading] = useState(false);
   const [mensagem, setMensagem] = useState('');
-  const [novaOSForm, setNovaOSForm] = useState({ clientId: '', equipmentId: '', placa: '', materiais: [], observacao: '', status: 'ORCAMENTO' });
+  const [novaOSForm, setNovaOSForm] = useState({ clientId: '', equipmentId: '', placa: '', materiais: [], observacao: '', status: 'ORCAMENTO', contacts: null });
   const [novoMaterial, setNovoMaterial] = useState({ descricao: '', quantidade: 1, precoUnitario: '', tipo: 'produto' });
 
   const handleAddMaterial = () => {
@@ -745,6 +781,7 @@ const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose
 
   const handleCreateOS = async (e) => {
     e.preventDefault();
+    if (loading || mensagem.startsWith('✅')) return;
     if (!novaOSForm.clientId || novaOSForm.materiais.length === 0) {
       setMensagem('Preencha todos os campos e adicione pelo menos um serviço ou peça.');
       return;
@@ -752,6 +789,7 @@ const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose
     setLoading(true);
     setMensagem('');
     const materiaisList = novaOSForm.materiais;
+    const contacts = normalizeOrderContacts(novaOSForm.contacts);
 
     try {
       const { error } = await supabase.from('repairs').insert([{
@@ -759,10 +797,12 @@ const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose
         clientId: novaOSForm.clientId,
         equipmentId: novaOSForm.equipmentId,
         defeitoInformado: novaOSForm.placa,
+        servicoSolicitado: materiaisList.map(({ descricao }) => descricao.trim()).join(', '),
         materiais: materiaisList,
         observacao: novaOSForm.observacao,
         status: novaOSForm.status,
-        businessUnit
+        businessUnit,
+        ...(contacts ? { contacts } : {}),
       }]);
       if (error) throw error;
       setMensagem('✅ Sucesso! Registro criado.');
@@ -776,7 +816,7 @@ const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose
         }
       }, 2000);
     } catch (error) {
-      setMensagem('❌ Erro ao criar.');
+      setMensagem(`❌ Não foi possível criar o registro. ${error.message || ''}`.trim());
     } finally {
       setLoading(false);
     }
@@ -875,6 +915,7 @@ const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose
               </div>
             </div>
           </div>
+          <OrderContactFields value={novaOSForm.contacts} onChange={contacts => setNovaOSForm(form => ({ ...form, contacts }))} />
           <div style={{marginBottom: '1rem'}}>
             <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Observação Escrita (Opcional)</label>
             <textarea value={novaOSForm.observacao} onChange={e => setNovaOSForm({...novaOSForm, observacao: e.target.value})} rows="3" style={{width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid #e2e8f0'}} placeholder="Anotações sobre a OS..."></textarea>
@@ -884,7 +925,7 @@ const NovaOSModal = ({ clients, inventories, businessUnit, fetchRepairs, onClose
               {mensagem}
             </div>
           )}
-          <button type="submit" className="btn-primary" style={{width: '100%'}} disabled={loading}>
+          <button type="submit" className="btn-primary" style={{width: '100%'}} disabled={loading || mensagem.startsWith('✅')}>
             {loading ? 'Salvando...' : (novaOSForm.status === 'ORCAMENTO' ? 'Criar Orçamento' : 'Criar OS')}
           </button>
         </form>
@@ -910,7 +951,8 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
     setLoading(true);
     setMensagem('');
     try {
-      await supabase.from('repairs').update({ status: 'EM_EXECUCAO' }).eq('id', selectedRepair.id || selectedRepair._id);
+      const { error } = await supabase.from('repairs').update({ status: 'EM_EXECUCAO' }).eq('id', selectedRepair.id || selectedRepair._id);
+      if (error) throw error;
       setMensagem('✅ Sucesso! Status alterado para "Em Execução". A cobrança será feita na finalização.');
       fetchRepairs();
     } catch (error) {
@@ -923,7 +965,8 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
   const handleDeleteOS = async (repair) => {
     if (window.confirm(`Tem certeza que deseja excluir a OS #${repair.id.slice(-6)}?`)) {
       try {
-        await supabase.from('repairs').delete().eq('id', repair.id || repair._id);
+        const { error } = await supabase.from('repairs').delete().eq('id', repair.id || repair._id);
+        if (error) throw error;
         fetchRepairs();
       } catch (err) {
         console.error(err);
@@ -1049,6 +1092,13 @@ const OrcamentoToOS = ({ clients, repairs, fetchRepairs, inventories, onNavigate
 };
 
 const PrintableOS = ({ os, client, onBack, hideActions }) => {
+  const { companyName, companyPhone, companyEmail, clientName, clientPhone, clientEmail } = os.contacts || {};
+  const registeredName = [client?.firstName, client?.lastName]
+    .map(part => part?.trim())
+    .filter(Boolean)
+    .join(' ') || client?.nome?.trim() || client?.name?.trim();
+  const displayedPhone = clientPhone || client?.phone?.trim() || client?.telefone?.trim();
+  const displayedEmail = clientEmail || client?.email?.trim();
   const totalProduto = (os.materiais || []).filter(m => m.tipo !== 'servico').reduce((acc, m) => acc + (m.total || 0), 0);
   const totalServico = (os.materiais || []).filter(m => m.tipo === 'servico').reduce((acc, m) => acc + (m.total || 0), 0);
   const total = totalProduto + totalServico;
@@ -1070,13 +1120,19 @@ const PrintableOS = ({ os, client, onBack, hideActions }) => {
         </div>
       )}
       <div className="print-area">
-        <h2 style={{borderBottom: '2px solid #000', paddingBottom: '1rem', marginTop: 0}}>Ordem de Serviço #{os.id.slice(-6).toUpperCase()}</h2>
-        <div style={{display: 'flex', justifyContent: 'space-between', margin: '2rem 0'}}>
-          <div>
+        <header style={{borderBottom: '2px solid #000', paddingBottom: '1rem', overflowWrap: 'anywhere'}}>
+          <p style={{margin: '0 0 0.25rem', fontSize: '1.1rem', fontWeight: 700}}>{companyName || 'Oficina Betel'}</p>
+          {companyPhone && <p style={{margin: '0.2rem 0'}}><strong>Telefone / WhatsApp da empresa:</strong> {companyPhone}</p>}
+          {companyEmail && <p style={{margin: '0.2rem 0'}}><strong>E-mail da empresa:</strong> {companyEmail}</p>}
+          <h2 style={{margin: '1rem 0 0'}}>Ordem de Serviço #{(os.id || os._id).slice(-6).toUpperCase()}</h2>
+        </header>
+        <div style={{display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', margin: '1.5rem 0'}}>
+          <div style={{minWidth: 0, overflowWrap: 'anywhere'}}>
             <h4>Dados do Cliente</h4>
-            <p style={{margin: '0.2rem 0'}}><strong>Nome:</strong> {client.firstName} {client.lastName}</p>
-            <p style={{margin: '0.2rem 0'}}><strong>Email:</strong> {client.email}</p>
-            <p style={{margin: '0.2rem 0'}}><strong>Telefone:</strong> {client.phone || '-'}</p>
+            <p style={{margin: '0.2rem 0'}}><strong>Nome:</strong> {clientName || registeredName || 'Não informado'}</p>
+            {displayedPhone && <p style={{margin: '0.2rem 0'}}><strong>Telefone:</strong> {displayedPhone}</p>}
+            {displayedEmail && <p style={{margin: '0.2rem 0'}}><strong>E-mail:</strong> {displayedEmail}</p>}
+            {!displayedPhone && !displayedEmail && <p style={{margin: '0.2rem 0'}}>Contato não cadastrado</p>}
           </div>
           <div style={{textAlign: 'right'}}>
             <h4>Dados da OS</h4>
@@ -1175,19 +1231,23 @@ const EditorDeOS = ({ repair, fetchRepairs, inventories, onClose }) => {
   const handleSaveOS = async () => {
     setLoading(true);
     setMensagem('');
+    const contacts = normalizeOrderContacts(editingOS.contacts);
+    const contactsChanged = editingOS.contacts !== repair.contacts && (contacts || repair.contacts);
     try {
-      await supabase.from('repairs').update({
+      const { error } = await supabase.from('repairs').update({
         equipmentId: editingOS.equipmentId,
         defeitoInformado: editingOS.defeitoInformado,
         materiais: editingOS.materiais,
         status: editingOS.status,
-        observacao: editingOS.observacao
+        observacao: editingOS.observacao,
+        ...(contactsChanged ? { contacts } : {}),
       }).eq('id', editingOS.id || editingOS._id);
+      if (error) throw error;
       setMensagem('✅ Sucesso! OS atualizada.');
       fetchRepairs();
       setTimeout(() => { onClose(); }, 1500);
     } catch (error) {
-      setMensagem('❌ Erro ao atualizar OS.');
+      setMensagem(`❌ Não foi possível atualizar a OS. ${error.message || ''}`.trim());
     } finally {
       setLoading(false);
     }
@@ -1231,6 +1291,7 @@ const EditorDeOS = ({ repair, fetchRepairs, inventories, onClose }) => {
         </div>
       </div>
       
+      <OrderContactFields value={editingOS.contacts} onChange={contacts => setEditingOS(form => ({ ...form, contacts }))} />
       <div style={{background: '#f8fafc', padding: '1rem', borderRadius: '8px', margin: '1.5rem 0'}}>
         <h4 style={{marginBottom: '1rem'}}>Adicionar Novo Item</h4>
         <div style={{display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end'}}>
@@ -1343,6 +1404,7 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
   }
 
   const handleCheckout = async () => {
+    if (loading || mensagem.startsWith('✅')) return;
     if (!paymentMethod) {
       setMensagem('Selecione uma forma de pagamento.');
       return;
@@ -1350,45 +1412,12 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
     setLoading(true);
     setMensagem('');
     try {
-      if (paymentMethod === 'CreditoInterno') {
-        const total = (selectedOS.materiais || []).reduce((acc, m) => acc + (m.total || 0), 0);
-        const client = getClient(selectedOS.clientId);
-        const limiteAtual = client.limiteCredito || 0;
-        
-        if (limiteAtual < total) {
-          throw new Error('Limite de crédito insuficiente para o valor total da OS.');
-        }
-
-        const novoLimite = limiteAtual - total;
-        await supabase.from('clients').update({ limiteCredito: novoLimite }).eq('id', client.id || client._id);
-        
-        const valorParcela = total / installments;
-        const txs = [];
-        for (let i = 1; i <= installments; i++) {
-          const dueDate = new Date();
-          const diaVenc = client.diaVencimento || 10;
-          dueDate.setMonth(dueDate.getMonth() + i);
-          dueDate.setDate(diaVenc);
-          
-          txs.push({
-            id: crypto.randomUUID(),
-            clientId: client.id || client._id,
-            repairId: selectedOS.id || selectedOS._id,
-            type: 'CREDIT_CHARGE',
-            amount: valorParcela,
-            description: `OS #${selectedOS.id.slice(-6)} - Parcela ${i}/${installments}`,
-            status: 'PENDING',
-            dueDate: dueDate.toISOString(),
-            businessUnit: businessUnit
-          });
-        }
-        await supabase.from('transactions').insert(txs);
-      }
-
-      await supabase.from('repairs').update({ 
-        status: 'CONCLUIDO',
-        paymentMethod: paymentMethod === 'CreditoInterno' ? `CreditoInterno - ${installments}x` : paymentMethod
-      }).eq('id', selectedOS.id || selectedOS._id);
+      const { error } = await supabase.rpc('finalize_repair', {
+        repair_id: selectedOS.id || selectedOS._id,
+        payment_method: paymentMethod,
+        installments: paymentMethod === 'CreditoInterno' ? installments : 1,
+      });
+      if (error) throw error;
       
       setMensagem('✅ Sucesso! OS Finalizada com sucesso.');
       fetchRepairs();
@@ -1402,7 +1431,8 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
 
   const handleTransform = async (repair) => {
     try {
-      await supabase.from('repairs').update({ status: 'EM_EXECUCAO' }).eq('id', repair.id || repair._id);
+      const { error } = await supabase.from('repairs').update({ status: 'EM_EXECUCAO' }).eq('id', repair.id || repair._id);
+      if (error) throw error;
       fetchRepairs();
     } catch (err) {
       console.error(err);
@@ -1413,7 +1443,8 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
   const handleDeleteOS = async (repair) => {
     if (window.confirm(`Tem certeza que deseja excluir a OS #${repair.id.slice(-6)}?`)) {
       try {
-        await supabase.from('repairs').delete().eq('id', repair.id || repair._id);
+        const { error } = await supabase.from('repairs').delete().eq('id', repair.id || repair._id);
+        if (error) throw error;
         fetchRepairs();
       } catch (err) {
         console.error(err);
@@ -1477,7 +1508,7 @@ const Ordens = ({ clients, repairs, fetchRepairs, businessUnit, inventories, onN
             </div>
           )}
 
-          <button className="btn-primary" style={{width: '100%', opacity: loading ? 0.7 : 1}} onClick={handleCheckout} disabled={loading}>
+          <button className="btn-primary" style={{width: '100%', opacity: loading ? 0.7 : 1}} onClick={handleCheckout} disabled={loading || mensagem.startsWith('✅')}>
             {loading ? 'Processando Pagamento...' : 'Receber e Finalizar OS'}
           </button>
         </div>
@@ -2196,6 +2227,7 @@ function App() {
       
       setUsersList(uRes.data || []);
       setClientsList(cRes.data || []);
+      if (rRes.error) showToast('Não foi possível carregar as ordens de serviço.', 'error');
       setRepairsList(rRes.data || []);
       setInventoriesList(iRes.data || []);
     } catch (e) {

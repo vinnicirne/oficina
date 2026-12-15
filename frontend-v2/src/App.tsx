@@ -1,3 +1,6 @@
+import Finance from './Finance';
+import { settle } from './services/finance';
+import { day, displayDate, money } from './ledger';
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import html2pdf from 'html2pdf.js';
@@ -297,9 +300,10 @@ const ClientCreditProfile = ({ client, onClose, onUpdateClient }) => {
   const fetchTransactions = async () => {
     try {
       const res = await supabase.from('transactions').select('*').eq('clientId', client._id || client.id);
-      setTransactions(res.data || []);
+      if (res.error) throw res.error;
+      setTransactions(res.data.filter(t => t.type !== 'EXPENSE'));
     } catch (e) {
-      console.error(e);
+      showToast('Falha ao carregar as faturas.', 'error');
     } finally {
       setLoading(false);
     }
@@ -307,7 +311,7 @@ const ClientCreditProfile = ({ client, onClose, onUpdateClient }) => {
 
   const handlePay = async (txId) => {
     try {
-      await supabase.from('transactions').update({ status: 'PAID' }).eq('id', txId);
+      await settle(txId, client.businessUnit, true);
       fetchTransactions();
       onUpdateClient(); // refresh client data to update score
     } catch (e) {
@@ -318,7 +322,7 @@ const ClientCreditProfile = ({ client, onClose, onUpdateClient }) => {
   const handleUnpay = async (txId) => {
     if(!window.confirm('Tem certeza que deseja desfazer este pagamento? O score do cliente será reajustado.')) return;
     try {
-      await supabase.from('transactions').update({ status: 'PENDING' }).eq('id', txId);
+      await settle(txId, client.businessUnit, false);
       fetchTransactions();
       onUpdateClient();
     } catch (e) {
@@ -341,7 +345,7 @@ const ClientCreditProfile = ({ client, onClose, onUpdateClient }) => {
   const statusColor = score >= 700 ? 'var(--accent-success)' : score < 400 ? 'var(--accent-main)' : '#f59e0b';
   const statusText = score >= 700 ? 'BOM PAGADOR' : score < 400 ? 'MAL PAGADOR' : 'INTERMEDIÁRIO';
   
-  const ltv = transactions.filter(t => t.status === 'PAID').reduce((acc, t) => acc + (t.valor || 0), 0);
+  const ltv = transactions.filter(t => t.status === 'PAID').reduce((acc, t) => acc + Number(t.amount || 0), 0);
 
   return (
     <div className="glass-card" style={{padding: '2rem'}}>
@@ -381,12 +385,12 @@ const ClientCreditProfile = ({ client, onClose, onUpdateClient }) => {
         </thead>
         <tbody>
           {transactions.map(tx => {
-            const isOverdue = new Date() > new Date(tx.dataVencimento) && tx.status === 'PENDING';
+            const isOverdue = tx.dueDate && day(tx.dueDate) < day() && tx.status === 'PENDING';
             return (
             <tr key={tx._id || tx.id}>
-              <td>{new Date(tx.dataVencimento).toLocaleDateString('pt-BR')}</td>
-              <td>{tx.descricao}</td>
-              <td style={{fontWeight: 600}}>R$ {tx.valor}</td>
+              <td>{displayDate(tx.dueDate ? day(tx.dueDate) : '')}</td>
+              <td>{tx.description}</td>
+              <td style={{fontWeight: 600}}>{money(Math.round(Number(tx.amount) * 100))}</td>
               <td>
                 <span className={`badge ${tx.status === 'PAID' ? 'in-progress' : isOverdue ? 'pending' : ''}`} style={isOverdue ? {background: 'var(--accent-main)', color: '#fff'} : tx.status === 'PENDING' ? {background: '#f59e0b', color: '#fff'} : {}}>
                   {tx.status === 'PAID' ? 'PAGO' : isOverdue ? 'EM ATRASO' : 'A PAGAR'}
@@ -2282,6 +2286,7 @@ function App() {
       case 'ordens': return <Ordens clients={clientsList} repairs={repairsList} fetchRepairs={fetchData} businessUnit={businessUnit} inventories={inventoriesList} onNavigate={setActiveTab} initialOpenOS={globalOpenOS} onClearInitialOS={() => setGlobalOpenOS(null)} />;
       case 'orcamentos': return <OrcamentoToOS clients={clientsList} repairs={repairsList} fetchRepairs={fetchData} inventories={inventoriesList} onNavigate={setActiveTab} />;
       case 'estoque': return <Estoque inventories={inventoriesList} fetchInventories={fetchData} businessUnit={businessUnit} />;
+      case 'financeiro': return <Finance key={businessUnit} unit={businessUnit} />;
       case 'configuracoes': return <Configuracoes businessUnit={businessUnit} />;
       default: return <div style={{padding: '2rem'}}>Em construção...</div>;
     }
@@ -2294,6 +2299,7 @@ function App() {
     { id: 'ordens', label: 'Ordens de Serviço', icon: '🔧' },
     { id: 'estoque', label: 'Estoque & Serviços', icon: '📦' },
     { id: 'faturamento', label: 'Faturamento', icon: '💰' },
+    { id: 'financeiro', label: 'Financeiro', icon: '💰' },
     { id: 'configuracoes', label: 'Configurações', icon: '⚙️' },
   ];
 

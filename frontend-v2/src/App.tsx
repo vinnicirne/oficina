@@ -1672,7 +1672,6 @@ const Login = ({ onLogin }) => {
           email: email
         };
         
-        localStorage.setItem('token', data.session.access_token);
         localStorage.setItem('userId', data.user.id);
         localStorage.setItem('userName', `${userObj.firstName} ${userObj.lastName}`);
         
@@ -2187,8 +2186,13 @@ function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [globalOpenOS, setGlobalOpenOS] = useState(null);
-  const [businessUnit, setBusinessUnit] = useState(localStorage.getItem('unit') || 'OFICINA');
+  const [businessUnit, setBusinessUnit] = useState(localStorage.getItem('unit') === 'ELEVADORES' ? 'ELEVADORES' : 'OFICINA');
   const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [loadedFor, setLoadedFor] = useState('');
+  const request = React.useRef(0);
+  const scope = user ? user.id + ':' + businessUnit : '';
   
   const [usersList, setUsersList] = useState([]);
   const [clientsList, setClientsList] = useState([]);
@@ -2209,15 +2213,43 @@ function App() {
   useEffect(() => {
     localStorage.setItem('unit', businessUnit);
     if (user) fetchData();
-  }, [businessUnit, user]);
+    return () => { request.current++; };
+  }, [businessUnit, user?.id]);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (token) setUser({ firstName: 'Admin' });
+    localStorage.removeItem('token');
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!session) {
+        request.current++;
+        setUser(null);
+        setLoadedFor('');
+        setLoadError('');
+        setGlobalOpenOS(null);
+        setActiveTab('dashboard');
+        localStorage.removeItem('userId');
+        localStorage.removeItem('userName');
+      } else if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        const id = session.user.id;
+        const name = localStorage.getItem('userId') === id && localStorage.getItem('userName');
+        localStorage.setItem('userId', id);
+        localStorage.setItem('userName', name || session.user.email || 'Usuário');
+        setUser(previous => previous?.id === id ? previous : { id, firstName: name || session.user.email });
+      }
+      setAuthReady(true);
+    });
+    return () => subscription.unsubscribe();
   }, []);
 
   const fetchData = async () => {
+    const current = ++request.current;
+    setLoadError('');
     try {
+      const { data, error } = await supabase.auth.getSession();
+      if (current !== request.current) return;
+      if (error || !data.session || data.session.user.id !== user.id) {
+        setLoadError('Não foi possível confirmar sua sessão. Entre novamente.');
+        return;
+      }
       const [uRes, cRes, rRes, iRes] = await Promise.all([
         supabase.from('users').select('*'),
         supabase.from('clients').select('*').eq('businessUnit', businessUnit),
@@ -2225,17 +2257,23 @@ function App() {
         supabase.from('inventories').select('*').eq('businessUnit', businessUnit)
       ]);
       
-      setUsersList(uRes.data || []);
-      setClientsList(cRes.data || []);
-      if (rRes.error) showToast('Não foi possível carregar as ordens de serviço.', 'error');
-      setRepairsList(rRes.data || []);
-      setInventoriesList(iRes.data || []);
+      if (current !== request.current) return;
+      const failed = [uRes, cRes, rRes, iRes].find(result => result.error);
+      if (failed) throw failed.error;
+      setUsersList(uRes.data);
+      setClientsList(cRes.data);
+      setRepairsList(rRes.data);
+      setInventoriesList(iRes.data);
+      setLoadedFor(scope);
     } catch (e) {
+      if (current !== request.current) return;
+      setLoadError('Não foi possível carregar os dados. Verifique a conexão ou entre novamente.');
       console.error('Erro ao buscar dados:', e);
     }
   };
 
-  if (!user) return <Login onLogin={setUser} />;
+  if (!authReady) return <p role="status">Verificando sessão…</p>;
+  if (!user) return <Login onLogin={profile => setUser(previous => previous?.id === profile.id ? profile : previous)} />;
 
   const renderContent = () => {
     switch(activeTab) {
@@ -2283,7 +2321,11 @@ function App() {
         <div style={{marginTop: 'auto', paddingTop: '2rem'}}>
           <div className="user-profile" style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0'}}>
             <div style={{fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)'}}>{user?.firstName || 'Admin'}</div>
-            <a href="#" onClick={(e) => { e.preventDefault(); localStorage.clear(); window.location.reload(); }} style={{fontSize: '0.85rem', color: 'var(--accent-main)', fontWeight: 600, textDecoration: 'none'}}>Sair</a>
+            <a href="#" onClick={async (e) => {
+              e.preventDefault();
+              const { error } = await supabase.auth.signOut({ scope: 'local' });
+              if (error) showToast('Não foi possível sair. Tente novamente.', 'error');
+            }} style={{fontSize: '0.85rem', color: 'var(--accent-main)', fontWeight: 600, textDecoration: 'none'}}>Sair</a>
           </div>
         </div>
       </aside>
@@ -2295,7 +2337,8 @@ function App() {
             <h2 style={{fontSize: '1.5rem', margin: 0}}>{navItems.find(i => i.id === activeTab)?.label}</h2>
           </div>
         </header>
-        {renderContent()}
+        {loadError && <div role="alert">{loadError} <button className="btn" onClick={fetchData}>Tentar novamente</button></div>}
+        {loadedFor === scope ? renderContent() : !loadError && <p role="status">Carregando dados…</p>}
       </main>
 
       {toast && (
